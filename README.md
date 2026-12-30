@@ -1,10 +1,27 @@
-# ProjectZERG
-Minimal static game catalogue for GitHub Pages.
+# ANIME VR — Final prototype
 
-## Upload
-Upload the CONTENTS of this folder to the ROOT of your GitHub repository. `index.html`, `admin.html`, and `games.json` must be at repository root.
+Static web app for GitHub Pages. Uses MediaPipe Hand Landmarker (21 landmarks per hand) and canvas effects anchored to tracked fingertips.
 
-## Admin
-Open `/admin.html`, add a game as a single HTML file or a ZIP containing its full game folder. The ZIP should contain its launch `index.html` at its top level. Changes are saved in this browser only. Use Publish > Download Deploy Package, extract it, and upload/replace its contents in the repository root to publish for everyone.
+## Run locally
+Serve this folder over HTTPS or localhost (camera access is blocked on ordinary HTTP):
+- `python -m http.server 8000`
+- Open `http://localhost:8000`
 
-GitHub Pages is static hosting; this admin page does not have server-side accounts or direct GitHub publishing. Never put a GitHub token in browser code.
+## Publish on GitHub Pages
+1. Create a public GitHub repository named `anime-vr`.
+2. Upload `index.html` and this README to the repository root.
+3. Repository Settings → Pages → Deploy from a branch → `main` / `/(root)` → Save.
+4. Open the Pages URL and allow camera access.
+
+## Gesture mapping
+- One raised finger: Gojo Blue
+- Two raised fingers: Chidori
+- Three raised fingers: Wind Style
+- Open palm: Rasengan
+- Fist: Gojo Red
+- Two fists close together: Hollow Purple
+- Two open palms close: Water Dragon
+- Two V-signs close: Fire Style: Fireball
+- Hand seal / pinch: Shadow Clone / Infinity
+
+This is a working starter prototype, not a fully trained anime-jutsu classifier. Several moves share simple pose heuristics and should be calibrated with real recordings. Camera depth is estimated visually, not measured by a depth sensor. MediaPipe assets load from public CDNs, so internet is required.

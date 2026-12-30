@@ -1,1 +1,164 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090909"><title>ProjectZERG — Games</title><link rel="stylesheet" href="styles.css"></head><body><header class="site-head"><a class="brand" href="./"><span class="mark">PZ</span><span>PROJECT<span class="red">ZERG</span></span></a><a class="admin" href="admin.html">ADMIN ↗</a></header><main class="wrap"><div class="heading"><h1>GAMES</h1><span id="gameCount">LOADING...</span></div><input id="search" class="search" type="search" placeholder="Search games by name..."><section id="gamesGrid" class="games"><p class="empty">Loading games...</p></section></main><footer>PROJECTZERG <span>•</span> IDEAS INTO GAMES.</footer><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090713">
+<title>ANIME VR — Hand Jutsu</title>
+<style>
+:root{--pink:#ff3bd4;--cyan:#47eaff;--violet:#a86bff}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080711;color:#fff;font-family:Inter,system-ui,Arial}
+#stage{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,#21143a,#080711 72%);overflow:hidden}
+video{position:absolute;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.92}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,4,15,.72),transparent 25%,transparent 68%,rgba(5,4,15,.82));pointer-events:none}
+header{position:absolute;top:env(safe-area-inset-top,12px);left:0;right:0;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;z-index:5}
+.brand{font-weight:1000;letter-spacing:3px;font-size:19px;text-shadow:0 0 18px var(--pink)}.brand span{color:var(--pink)}
+#status{font-size:11px;color:#c7bddb;background:#130f21cc;border:1px solid #ffffff20;border-radius:20px;padding:8px 11px}
+#panel{position:absolute;z-index:5;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+#current{align-self:center;text-align:center;background:#100b20c9;border:1px solid #ffffff26;border-radius:16px;padding:10px 18px;min-width:190px;backdrop-filter:blur(12px)}
+#jutsu{font-weight:900;letter-spacing:1.5px;font-size:18px;text-shadow:0 0 16px var(--cyan)}
+#hint{font-size:11px;color:#c8bfd7;margin-top:3px}
+.row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:10px;padding:7px 10px;border-radius:20px;background:#100d1cbd;border:1px solid #ffffff24;color:#cfc6dc}
+button{border:0;border-radius:14px;padding:13px 20px;font-weight:900;letter-spacing:1px;color:#080711;background:linear-gradient(110deg,#ff4ad8,#8b6cff);box-shadow:0 0 24px #d13dcb55}
+#start{min-width:190px}#controls{display:flex;justify-content:center;gap:10px}
+#help{position:absolute;z-index:4;top:76px;left:14px;right:14px;text-align:center;color:#e5d9f4;font-size:11px;text-shadow:0 2px 6px #000}
+#loading{position:absolute;inset:0;display:grid;place-items:center;z-index:3;background:#080711;color:#fff;text-align:center;padding:30px}
+#loading .box{max-width:330px}#loading h1{letter-spacing:4px;color:var(--pink)}#loading p{font-size:13px;color:#c9bfd7;line-height:1.6}
+#flash{position:absolute;inset:0;pointer-events:none;opacity:0;background:#fff}
+@media(min-width:700px){#panel{max-width:650px;left:50%;transform:translateX(-50%)}#help{top:84px}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="video" playsinline muted></video>
+  <canvas id="fx"></canvas>
+  <div id="shade"></div><div id="flash"></div>
+  <header><div class="brand">ANIME<span>VR</span></div><div id="status">KAMERA NIJE POKRENUTA</div></header>
+  <div id="help">Pokaži šake kameri • Pokreti se prepoznaju automatski</div>
+  <div id="panel">
+    <div id="current"><div id="jutsu">SPREMAN</div><div id="hint">Pritisni START CAMERA</div></div>
+    <div class="row"><span class="pill">✦ 10 JUTSU</span><span class="pill">✦ HAND TRACKING</span><span class="pill">✦ AUTO GESTURES</span></div>
+    <div id="controls"><button id="start">START CAMERA</button><button id="switch" style="background:#211832;color:#fff">FLIP</button></div>
+  </div>
+  <div id="loading"><div class="box"><h1>ANIME VR</h1><p>Anime efekti uz praćenje prstiju.<br>Za pokretanje je potrebna dozvola za kameru i internet veza za učitavanje AI modela.</p></div></div>
+</div>
+<script type="module">
+import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const video=document.querySelector('#video'), canvas=document.querySelector('#fx'), ctx=canvas.getContext('2d');
+const statusEl=document.querySelector('#status'), titleEl=document.querySelector('#jutsu'), hintEl=document.querySelector('#hint');
+const loading=document.querySelector('#loading'), startBtn=document.querySelector('#start'), flash=document.querySelector('#flash');
+let landmarker=null, stream=null, facing='user', running=false, lastVideoTime=-1, hands=[], active='SPREMAN', activeUntil=0, purpleCharge=0, projectile=null, lastGesture='', gestureSince=0, lastCast=0, particles=[], t0=performance.now();
+const names=['RASENGAN','CHIDORI','FIRE STYLE: FIREBALL','SHADOW CLONE','WIND STYLE','WATER DRAGON','GOJO BLUE','GOJO RED','HOLLOW PURPLE','INFINITY'];
+const colors={'RASENGAN':'#37aaff','CHIDORI':'#dffaff','FIRE STYLE: FIREBALL':'#ff6a20','SHADOW CLONE':'#9ddcff','WIND STYLE':'#c8fff7','WATER DRAGON':'#39bfff','GOJO BLUE':'#35d9ff','GOJO RED':'#ff365f','HOLLOW PURPLE':'#b66aff','INFINITY':'#7edcff'};
+function resize(){const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(innerWidth*dpr);canvas.height=Math.floor(innerHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+function setActive(n,ms=1600){active=n;activeUntil=performance.now()+ms;titleEl.textContent=n;titleEl.style.textShadow=`0 0 18px ${colors[n]||'#fff'}`;hintEl.textContent='POKRET PREPOZNAT AUTOMATSKI';}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function fingerStates(lm){
+ const ids=[[8,6],[12,10],[16,14],[20,18]];
+ return ids.map(([tip,pip])=>lm[tip].y < lm[pip].y-.015);
+}
+function classify(lm){
+ const f=fingerStates(lm), count=f.filter(Boolean).length;
+ const pinch=dist(lm[4],lm[8])<.055, thumbIndex=dist(lm[4],lm[8]);
+ const wrist=lm[0], palm=lm[9], spread=dist(lm[8],lm[20]);
+ if(pinch && count>=2) return 'INFINITY';
+ if(count===0) return 'FIST';
+ if(count===1 && f[0]) return 'ONE';
+ if(count===2 && f[0]&&f[1]) return 'TWO';
+ if(count===3) return 'THREE';
+ if(count===4) return 'OPEN';
+ if(count===4 && spread<.18) return 'SEAL';
+ return 'OTHER';
+}
+function center(lm){return {x:(lm[0].x+lm[9].x)/2,y:(lm[0].y+lm[9].y)/2}}
+function toScreen(p){return {x:(1-p.x)*innerWidth,y:p.y*innerHeight}}
+function handData(result){
+ const arr=[];
+ for(let i=0;i<(result.landmarks||[]).length;i++){
+   const lm=result.landmarks[i];arr.push({lm,gesture:classify(lm),center:center(lm),fingers:fingerStates(lm)});
+ }
+ return arr;
+}
+function chooseJutsu(h){
+ if(h.length>=2){
+   const a=h[0],b=h[1],d=dist(a.center,b.center);
+   const bothFist=a.gesture==='FIST'&&b.gesture==='FIST';
+   if(d<.24 && bothFist) return 'HOLLOW PURPLE';
+   if(d<.32 && a.gesture==='OPEN'&&b.gesture==='OPEN') return 'WATER DRAGON';
+   if(d<.28 && a.gesture==='TWO'&&b.gesture==='TWO') return 'FIRE STYLE: FIREBALL';
+   if(d<.35 && a.gesture==='ONE'&&b.gesture==='ONE') return 'GOJO BLUE';
+   if(d<.45 && (a.gesture==='SEAL'||b.gesture==='SEAL')) return 'SHADOW CLONE';
+   if(d>.5 && (a.gesture==='OPEN'||b.gesture==='OPEN')) return 'INFINITY';
+ }
+ const g=h[0]?.gesture;
+ if(g==='ONE') return 'GOJO BLUE';
+ if(g==='TWO') return 'CHIDORI';
+ if(g==='THREE') return 'WIND STYLE';
+ if(g==='OPEN') return 'RASENGAN';
+ if(g==='FIST') return 'GOJO RED';
+ if(g==='INFINITY') return 'INFINITY';
+ return null;
+}
+function cast(n,h){
+ const now=performance.now(); if(now-lastCast<850)return;lastCast=now;setActive(n,2100);
+ if(n==='HOLLOW PURPLE'){purpleCharge=Math.min(1,purpleCharge+.28);if(purpleCharge>=.8){const p=h.length>1?{x:(h[0].center.x+h[1].center.x)/2,y:(h[0].center.y+h[1].center.y)/2}:h[0].center;projectile={x:p.x,y:p.y,vx:0,vy:-.022,life:1};purpleCharge=0;}}
+ if(n==='GOJO RED'||n==='CHIDORI'||n==='FIRE STYLE: FIREBALL'){const p=h[0]?.center||{x:.5,y:.5};projectile={x:p.x,y:p.y,vx:(.5-p.x)*.025,vy:-.03,life:1,color:colors[n],name:n};}
+ for(let i=0;i<36;i++){const p=h[0]?.center||{x:.5,y:.5};particles.push({x:p.x*innerWidth,y:p.y*innerHeight,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5,life:1,color:colors[n]||'#fff',r:Math.random()*4+1});}
+}
+function glowCircle(x,y,r,color,alpha=1){
+ ctx.save();ctx.globalAlpha=alpha;ctx.shadowBlur=r*.8;ctx.shadowColor=color;const g=ctx.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,'#fff');g.addColorStop(.18,color);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function drawHandFX(h,now){
+ const lm=h.lm, c=colors[active]||'#47eaff';
+ // Small energy points track the actual fingertip landmarks.
+ [4,8,12,16,20].forEach((id,k)=>{const p=toScreen(lm[id]);const r=(k===1?10:6)+Math.sin(now/90+k)*2;glowCircle(p.x,p.y,r,c,.9);});
+ const p=toScreen(lm[8]),palm=toScreen(lm[9]);
+ ctx.save();ctx.strokeStyle=c;ctx.globalAlpha=.5;ctx.lineWidth=2;ctx.shadowBlur=14;ctx.shadowColor=c;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(palm.x,palm.y);ctx.stroke();ctx.restore();
+ if(active==='RASENGAN'||active==='GOJO BLUE'||active==='HOLLOW PURPLE'){
+   const q=toScreen(lm[8]),r=active==='HOLLOW PURPLE'?38+purpleCharge*45:24;
+   glowCircle(q.x,q.y,r,c,.82);
+   ctx.save();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.globalAlpha=.85;ctx.beginPath();ctx.arc(q.x,q.y,r+8,now/150,now/150+Math.PI*1.5);ctx.stroke();ctx.restore();
+ }
+}
+function draw(now){
+ ctx.clearRect(0,0,innerWidth,innerHeight);
+ hands.forEach(h=>drawHandFX(h,now));
+ particles=particles.filter(p=>p.life>0);
+ particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.life-=.025;glowCircle(p.x,p.y,p.r*2,p.color,p.life)});
+ if(projectile){
+  const p=projectile;p.x+=p.vx;p.y+=p.vy;p.life-=.012;
+  const x=(1-p.x)*innerWidth,y=p.y*innerHeight,r=(p.name==='HOLLOW PURPLE'?46:30)*(.65+p.life*.6);
+  glowCircle(x,y,r,p.color||'#b66aff',Math.max(0,p.life));
+  ctx.save();ctx.strokeStyle=p.color||'#d9a8ff';ctx.lineWidth=4;ctx.globalAlpha=p.life;ctx.shadowBlur=22;ctx.shadowColor=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(x,y+100);ctx.lineTo(x,y-r);ctx.stroke();ctx.restore();
+  if(p.life<=0)projectile=null;
+ }
+ if(purpleCharge>0){const h=hands[0];if(h){const p=toScreen(h.center);glowCircle(p.x,p.y,25+purpleCharge*45,'#b66aff',.85)}}
+ requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+async function boot(){
+ try{
+  statusEl.textContent='UČITAVANJE AI MODELA…';
+  const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  landmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false});
+  video.srcObject=stream;await video.play();running=true;loading.style.display='none';statusEl.textContent='AI TRACKING AKTIVAN';startBtn.textContent='STOP CAMERA';
+  loop();
+ }catch(e){statusEl.textContent='GREŠKA KAMERE / MODELA';loading.style.display='grid';loading.querySelector('p').textContent='Ne mogu pokrenuti kameru ili AI model. Otvori preko HTTPS GitHub Pages linka, dozvoli kameru i osvježi stranicu. ('+e.message+')';}
+}
+function loop(){
+ if(!running)return;
+ if(video.currentTime!==lastVideoTime){lastVideoTime=video.currentTime;const result=landmarker.detectForVideo(video,performance.now());hands=handData(result);
+  const detected=chooseJutsu(hands),now=performance.now();
+  if(detected){if(detected!==lastGesture){lastGesture=detected;gestureSince=now;}if(now-gestureSince>260)cast(detected,hands);}
+  else{lastGesture='';gestureSince=now;}
+ }
+ requestAnimationFrame(loop);
+}
+startBtn.addEventListener('click',()=>{if(running){running=false;stream?.getTracks().forEach(t=>t.stop());stream=null;startBtn.textContent='START CAMERA';statusEl.textContent='KAMERA ZAUSTAVLJENA';hands=[];}else boot();});
+document.querySelector('#switch').addEventListener('click',()=>{facing=facing==='user'?'environment':'user';if(running){running=false;stream?.getTracks().forEach(t=>t.stop());boot();}});
+</script>
+</body></html>
